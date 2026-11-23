@@ -11,6 +11,20 @@ _BCP47 = {
     "as": "as-IN", "en": "en-IN",
 }
 
+# The UI sends language names, and first two letters are not always the ISO code
+# ("kannada" -> "ka", "marathi" -> "ma"), so map names explicitly.
+_NAME_TO_CODE = {
+    "english": "en", "hindi": "hi", "telugu": "te", "tamil": "ta", "marathi": "mr",
+    "kannada": "kn", "bengali": "bn", "gujarati": "gu", "malayalam": "ml",
+    "punjabi": "pa", "odia": "or", "assamese": "as",
+}
+
+
+def language_code(lang_hint: str | None) -> str:
+    """Sarvam language code for a UI language name or ISO code; "unknown" auto-detects."""
+    hint = (lang_hint or "").strip().lower()
+    return _BCP47.get(_NAME_TO_CODE.get(hint, hint.split("-")[0]), "unknown")
+
 
 async def transcribe(audio_bytes: bytes, audio_format: str = "wav", lang_hint: str | None = None) -> str:
     """
@@ -22,10 +36,7 @@ async def transcribe(audio_bytes: bytes, audio_format: str = "wav", lang_hint: s
     headers = {"api-subscription-key": SARVAM_API_KEY}
     files = {"file": (f"audio.{audio_format}", audio_bytes, f"audio/{audio_format}")}
     data = {"model": "saaras:v4", "mode": "transcribe"}
-    if lang_hint:
-        data["language_code"] = _BCP47.get(lang_hint[:2].lower(), "unknown")
-    else:
-        data["language_code"] = "unknown"
+    data["language_code"] = language_code(lang_hint)
 
     async with httpx.AsyncClient(timeout=60) as client:
         r = await client.post(STT_URL, headers=headers, files=files, data=data)

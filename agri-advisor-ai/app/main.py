@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 import base64
 import json as _json
+import threading
 import traceback
 from pathlib import Path
 
@@ -22,7 +23,9 @@ FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 
 @app.on_event("startup")
 def _startup() -> None:
-    ensure_knowledge_base()
+    # The first run downloads an embedding model, so do it in the background.
+    # Otherwise the API and health check are unreachable until it finishes.
+    threading.Thread(target=ensure_knowledge_base, daemon=True).start()
 
 
 app.add_middleware(
@@ -122,7 +125,10 @@ async def transcribe_endpoint(
         audio_bytes = await audio.read()
         if not audio_bytes:
             raise HTTPException(400, "empty audio file")
-        text = await transcribe(audio_bytes, lang_hint=lang_hint)
+        # Pass the real recording format: browsers send webm, ogg or mp4, not wav.
+        audio_format = (audio.content_type or "audio/wav").split(";")[0].split("/")[-1]
+        text = await transcribe(audio_bytes, audio_format=audio_format.removeprefix("x-"),
+                                lang_hint=lang_hint)
         return {"transcript": text}
     except HTTPException:
         raise

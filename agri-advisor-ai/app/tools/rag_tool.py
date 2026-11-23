@@ -1,5 +1,6 @@
 import os
 import pathlib
+import threading
 
 import chromadb
 from chromadb.utils import embedding_functions
@@ -9,19 +10,22 @@ DOCS_DIR = pathlib.Path(os.path.join(os.path.dirname(__file__), "..", "knowledge
 
 _client = None
 _collection = None
+_collection_lock = threading.Lock()
+_ingest_lock = threading.Lock()
 
 
 def _get_collection():
     global _collection, _client
-    if _collection is not None:
+    with _collection_lock:
+        if _collection is not None:
+            return _collection
+        _client = chromadb.PersistentClient(path=os.path.normpath(CHROMA_DIR))
+        # Local all-MiniLM ONNX embeddings — consistent vectors, no API key,
+        # works offline. (Google's embedding EF needs the legacy SDK and would
+        # produce vectors incompatible with the existing store.)
+        ef = embedding_functions.DefaultEmbeddingFunction()
+        _collection = _client.get_or_create_collection("crop_advisory", embedding_function=ef)
         return _collection
-    _client = chromadb.PersistentClient(path=os.path.normpath(CHROMA_DIR))
-    # Local all-MiniLM ONNX embeddings — consistent vectors, no API key,
-    # works offline. (Google's embedding EF needs the legacy SDK and would
-    # produce vectors incompatible with the existing store.)
-    ef = embedding_functions.DefaultEmbeddingFunction()
-    _collection = _client.get_or_create_collection("crop_advisory", embedding_function=ef)
-    return _collection
 
 
 def _chunk_text(text: str, chunk_size: int = 900, overlap: int = 120) -> list[str]:
@@ -43,6 +47,12 @@ def _chunk_text(text: str, chunk_size: int = 900, overlap: int = 120) -> list[st
 
 def ingest_docs() -> int:
     """Load all .txt/.md/.pdf-extracted docs from knowledge_base/docs into ChromaDB."""
+    # Startup and a first request can both get here, so only one ingests at a time.
+    with _ingest_lock:
+        return _ingest_docs()
+
+
+def _ingest_docs() -> int:
     col = _get_collection()
     count = 0
     for path in sorted(DOCS_DIR.glob("*")):

@@ -65,7 +65,19 @@ export default function App() {
   const audioUrlsRef = useRef([])
 
   useEffect(() => {
-    fetchHealth().then(setHealth).catch(() => setHealth({ status: 'down' }))
+    let alive = true
+    const check = () =>
+      fetchHealth()
+        .then((h) => alive && setHealth(h))
+        .catch(() => alive && setHealth({ status: 'down' }))
+    check()
+    const timer = setInterval(() => {
+      if (!document.hidden) check()
+    }, 15000)
+    return () => {
+      alive = false
+      clearInterval(timer)
+    }
   }, [])
 
   useEffect(() => () => {
@@ -147,7 +159,6 @@ export default function App() {
           err?.name === 'AbortError'
             ? 'Request cancelled.'
             : String(err?.message || err)
-        setError(msg)
         setMessages((prev) => [...prev, { role: 'assistant', content: `⚠️ ${msg}`, error: true }])
       } finally {
         setLiveTrace([])
@@ -237,7 +248,7 @@ export default function App() {
           </label>
 
           <span className={`badge ${online ? 'badge-ok' : 'badge-err'}`}>
-            {online ? '● Live' : '● Offline'}
+            {online ? '● Live' : health ? '● Offline' : '● Connecting'}
           </span>
         </header>
 

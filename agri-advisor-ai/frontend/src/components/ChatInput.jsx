@@ -30,6 +30,10 @@ export default function ChatInput({ busy, voiceEnabled, onSend, onVoice, quickPr
 
   const startRecording = async () => {
     setMicError(null)
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setMicError('Voice input needs a modern browser and a secure (https) page.')
+      return
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : ''
@@ -60,7 +64,7 @@ export default function ChatInput({ busy, voiceEnabled, onSend, onVoice, quickPr
       {quickPrompts?.length > 0 && (
         <div className="chip-row">
           {quickPrompts.map((p) => (
-            <button key={p.title} className="quick-chip small" onClick={() => sendSafely(p.q)}>
+            <button key={p.title} className="quick-chip small" disabled={busy} onClick={() => sendSafely(p.q)}>
               <span>{p.icon}</span> {p.title}
             </button>
           ))}

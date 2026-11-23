@@ -18,6 +18,15 @@ def test_language_detect():
     assert declared.code == "te" and declared.label == "Telugu"
 
 
+def test_stt_language_codes():
+    from app.voice.stt import language_code
+
+    assert language_code("kannada") == "kn-IN"
+    assert language_code("marathi") == "mr-IN"
+    assert language_code("te") == "te-IN"
+    assert language_code(None) == "unknown"
+
+
 @pytest.mark.asyncio
 async def test_weather_tool_live():
     from app.tools.weather_tool import fetch_weather
