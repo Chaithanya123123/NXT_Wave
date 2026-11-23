@@ -1,5 +1,7 @@
 # 🌾 AgriAdvisor AI
 
+[![CI](https://github.com/Chaithanya123123/NXT_Wave/actions/workflows/ci.yml/badge.svg)](https://github.com/Chaithanya123123/NXT_Wave/actions/workflows/ci.yml)
+
 **Forge Gen AI Buildathon · Theme 2 — Climate, Resource Infrastructure & Global Supply Resilience**
 *Multilingual Agritech & Resource Advisory Assistant — voice-first, real-time, agentic.*
 
